@@ -18,14 +18,14 @@ body{display:grid;place-items:center}main{padding:24px;max-width:440px}h1{font-s
   function shareKey(win) {
     return new URLSearchParams(win.location.hash.slice(1)).get('k');
   }
-  const reading=new URLSearchParams(location.search).has('reader');
+  const reading=false;
   if(reading){
     let token;
     try{if(parent!==window && parent.location.origin===location.origin)token=shareKey(parent);}catch{}
     if(!valid(token)){note('请打开收到的完整评审链接。');return;}
     (async()=>{
       if(!globalThis.crypto?.subtle){note('请用支持 HTTPS 的浏览器打开评审链接。');return;}
-      const response=await fetch('review.bin?v=29f744807d681441',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      const response=await fetch('/learn/review.bin',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
       if(!response.ok)throw new Error('unavailable');
       const encrypted=new Uint8Array(await response.arrayBuffer());
       const keyBytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
@@ -57,6 +57,6 @@ body{display:grid;place-items:center}main{padding:24px;max-width:440px}h1{font-s
   });
   window.addEventListener('pagehide',remember);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)remember();});
-  frame.src='index.html?reader#'+route;status.replaceWith(frame);
+  frame.src='/learn/reader.html#'+route;status.replaceWith(frame);
 })();
 </script></body></html>
