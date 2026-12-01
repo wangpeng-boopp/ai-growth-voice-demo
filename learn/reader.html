@@ -45,7 +45,7 @@ h1{font-size:24px}p{line-height:1.7}button{font:inherit;color:#314da5;background
   const frame=document.createElement('iframe');
   frame.id='course-view';frame.title='成长官学习评审版';frame.allow='microphone';frame.referrerPolicy='no-referrer';
   const memory='institute-review.last-route.v1';
-  let route='home/product';
+  let route='questions';
   try{const last=sessionStorage.getItem(memory);if(last && /^[a-z][a-z0-9%_./-]{0,800}$/i.test(last))route=last;}catch{}
   function remember(){
     try{const hash=frame.contentWindow.location.hash.slice(1);if(hash)sessionStorage.setItem(memory,hash);}catch{}
