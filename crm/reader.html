@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'">
+<title>个人 CRM</title><style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#f3f6fc;color:#222d46;font-family:"Microsoft YaHei",system-ui,sans-serif}
+#status{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;width:min(100%,440px);margin-inline:auto;padding:24px;overflow:auto}
+#course-view{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;border:0}
+h1{font-size:24px}p{line-height:1.7}button{font:inherit;color:#314da5;background:white;border:1px solid #b9c7e8;border-radius:9px;padding:11px 18px}
+</style></head><body><main id="status" role="status"><h1>个人 CRM</h1><p>正在打开个人 CRM…</p></main><script>
+(() => {
+  'use strict';
+  const status=document.getElementById('status');
+  const valid=key=>typeof key==='string' && /^[A-Za-z0-9_-]{43}$/.test(key);
+  function note(message,retry=false){
+    status.querySelector('p').textContent=message;
+    if(retry){const button=document.createElement('button');button.textContent='重新打开';button.onclick=()=>location.reload();status.append(button);}
+  }
+  function shareKey(win) {
+    return new URLSearchParams(win.location.hash.slice(1)).get('k');
+  }
+  const reading=true;
+  if(reading){
+    let token;
+    try{if(parent!==window && parent.location.origin===location.origin)token=shareKey(parent);}catch{}
+    if(!valid(token)){note('请打开收到的完整分享链接。');return;}
+    (async()=>{
+      if(!globalThis.crypto?.subtle){note('请用支持 HTTPS 的浏览器打开分享链接。');return;}
+      const response=await fetch('/crm/review.bin',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw new Error('unavailable');
+      const encrypted=new Uint8Array(await response.arrayBuffer());
+      const keyBytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      const key=await crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.subarray(0,12)},key,encrypted.subarray(12));
+      const html=new TextDecoder('utf-8',{fatal:true}).decode(plain);
+      document.open();document.write(html);document.close();
+      parent.postMessage({kind:'personal-crm-share-ready'},location.origin);
+    })().catch(()=>note('暂时无法打开，请检查网络和分享链接。',true));
+    return;
+  }
+  const initialKey=shareKey(window);
+  window.addEventListener('hashchange',()=>{if(shareKey(window)!==initialKey)location.reload();});
+  if(!valid(initialKey)){note('请打开收到的完整分享链接。');return;}
+  const frame=document.createElement('iframe');
+  frame.id='course-view';frame.title='个人 CRM';frame.referrerPolicy='no-referrer';
+  const memory='personal-crm-share.last-route.v1';
+  let route='today';
+  try{const last=sessionStorage.getItem(memory);if(last && /^[a-z][a-z0-9%_./-]{0,800}$/i.test(last))route=last;}catch{}
+  function remember(){
+    try{const hash=frame.contentWindow.location.hash.slice(1);if(hash)sessionStorage.setItem(memory,hash);}catch{}
+  }
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin || e.source!==frame.contentWindow || e.data?.kind!=='personal-crm-share-ready')return;
+    const reader=frame.contentWindow;
+    reader.addEventListener('hashchange',remember);
+    reader.document.addEventListener('click',()=>queueMicrotask(remember),true);
+    reader.addEventListener('pagehide',remember);remember();
+  });
+  window.addEventListener('pagehide',remember);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)remember();});
+  frame.src='/crm/reader.html#'+route;status.replaceWith(frame);
+})();
+</script></body></html>
