@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'"><title>成交官</title><style>*{box-sizing:border-box}html,body{height:100%;margin:0;background:#f4f6fa;color:#242c42;font:17px/1.5 system-ui,"Microsoft YaHei",sans-serif}[hidden]{display:none!important}#course-view{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0}#entry,#status{width:min(100%,500px);min-height:100%;margin:auto;background:#fafbfe;padding:20px 20px 80px}h1{font-size:25px;margin:12px 0}nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);display:flex;justify-content:space-around;border-top:1px solid #dde2eb;background:white;padding:6px 6px max(6px,env(safe-area-inset-bottom))}button{font:inherit;cursor:pointer;color:inherit}nav button{width:32%;min-height:48px;border:0;background:transparent;border-radius:12px}nav button[aria-current=page]{color:#324fa9;background:#e6edff;font-weight:650}#status button{padding:8px 16px}</style></head><body><main id="status" aria-live="polite"></main><script>window.createReviewSession=function createReviewSession(config,token) {
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'"><title>成交官</title><style>*{box-sizing:border-box}html,body{height:100%;margin:0;background:#f4f6fa;color:#242c42;font:17px/1.5 system-ui,"Microsoft YaHei",sans-serif}[hidden]{display:none!important}#course-view{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0}#entry,#status{width:min(100%,500px);min-height:100%;margin:auto;background:#fafbfe;padding:20px 20px 80px}h1{font-size:25px;margin:12px 0}nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);display:flex;justify-content:space-around;border-top:1px solid #dde2eb;background:white;padding:6px 6px max(6px,env(safe-area-inset-bottom))}button{font:inherit;cursor:pointer;color:inherit}nav button{width:32%;min-height:48px;border:0;background:transparent;border-radius:12px}nav button[aria-current=page]{color:#324fa9;background:#e6edff;font-weight:650}#status button{padding:8px 16px}</style></head><body><main id="status" aria-live="polite"></main><script>window.createReviewSession=function createReviewSession(config,token,embeddedCore) {
   const keyBytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
   const key=crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
   let cache;
@@ -16,9 +16,15 @@
     if(hit){
       try{return await decrypt(new Uint8Array(await hit.arrayBuffer()));}catch{}
     }
-    const response=await fetch(url,{cache:hit?'reload':'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!response.ok)throw Error('unavailable');
-    const bytes=new Uint8Array(await response.arrayBuffer());
+    let bytes;
+    if(embeddedCore && name===config.compressed){
+      const payload=await embeddedCore;
+      bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
+    }else{
+      const response=await fetch(url,{cache:hit?'reload':'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('unavailable');
+      bytes=new Uint8Array(await response.arrayBuffer());
+    }
     const plain=await decrypt(bytes);
     try{await store?.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream'}}));}catch{}
     return plain;
@@ -76,4 +82,4 @@
     document.write(html);document.close();
     parentPage.postMessage({kind:config.ready},location.origin);
   })().catch(()=>fail('页面未能打开，请检查网络或使用原来的完整链接。',true));
-})({"path":"/crm/","title":"成交官","start":"today","memory":"personal-crm-share.last-route.v1","ready":"personal-crm-share-ready","tabs":[["today","提醒","跟进待办"],["events","随手记","随手记"],["contacts","客户","客户"]],"version":"2b2536f5db37b5b8","compressed":"z-2b02760a0dc2885cc9a09a0be637ae02d1bf10a697b3810c14312e5ca031759b.bin","raw":"c-29f7ab5c1915a26596bb9cf3c18726d96055fdd102bff6182a9d77b29b4af562.bin"},false);</script></body></html>
+})({"path":"/crm/","title":"成交官","start":"today","memory":"personal-crm-share.last-route.v1","ready":"personal-crm-share-ready","tabs":[["today","提醒","跟进待办"],["events","随手记","随手记"],["contacts","客户","客户"]],"version":"18335b0d95e6ff12","compressed":"z-2edd1e81a32ccc2a70744cb08ddcf6b0c800ad6d19d5d21b7ce15d88e8e9c25a.bin","raw":"c-62ab4e4c1cc3992dc1a6d23aa8a1d6e2ee4db434e839fb6c0631e4cc3c06c1f6.bin","direct":true},false);</script></body></html>
