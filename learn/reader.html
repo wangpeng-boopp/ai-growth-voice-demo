@@ -1,64 +1,79 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'">
-<title>成长官 · 内部评审</title><style>
-*{box-sizing:border-box}html,body{height:100%;margin:0;background:#f3f6fc;color:#222d46;font-family:"Microsoft YaHei",system-ui,sans-serif}
-#status{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;width:min(100%,440px);margin-inline:auto;padding:24px;overflow:auto}
-#course-view{position:fixed;inset:0;display:block;width:100%;height:100%;height:100dvh;border:0}
-h1{font-size:24px}p{line-height:1.7}button{font:inherit;color:#314da5;background:white;border:1px solid #b9c7e8;border-radius:9px;padding:11px 18px}
-</style></head><body><main id="status" role="status"><h1>成长官</h1><p>正在打开评审版…</p></main><script>
-(() => {
-  'use strict';
-  const status=document.getElementById('status');
-  const valid=key=>typeof key==='string' && /^[A-Za-z0-9_-]{43}$/.test(key);
-  function note(message,retry=false){
-    status.querySelector('p').textContent=message;
-    if(retry){const button=document.createElement('button');button.textContent='重新打开';button.onclick=()=>location.reload();status.append(button);}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'"><title>成长官</title><style>*{box-sizing:border-box}html,body{height:100%;margin:0;background:#f4f6fa;color:#242c42;font:17px/1.5 system-ui,"Microsoft YaHei",sans-serif}[hidden]{display:none!important}#course-view{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0}#entry,#status{width:min(100%,500px);min-height:100%;margin:auto;background:#fafbfe;padding:20px 20px 80px}h1{font-size:25px;margin:12px 0}nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);display:flex;justify-content:space-around;border-top:1px solid #dde2eb;background:white;padding:6px 6px max(6px,env(safe-area-inset-bottom))}button{font:inherit;cursor:pointer;color:inherit}nav button{width:32%;min-height:48px;border:0;background:transparent;border-radius:12px}nav button[aria-current=page]{color:#324fa9;background:#e6edff;font-weight:650}#status button{padding:8px 16px}</style></head><body><main id="status" aria-live="polite"></main><script>window.createReviewSession=function createReviewSession(config,token) {
+  const keyBytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+  const key=crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
+  let cache;
+  try{cache=caches.open('protected-review-files-v1'+config.path).catch(()=>null);}catch{cache=null;}
+  const pending=new Map();
+  async function decrypt(bytes){
+    return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},await key,bytes.subarray(12)));
   }
-  function shareKey(win) {
-    return new URLSearchParams(win.location.hash.slice(1)).get('k');
+  async function load(name){
+    if(!/^[a-z0-9-]+\.bin$/.test(name))throw Error('invalid asset');
+    const url=new URL(config.path+'p/'+name,location.origin).href;
+    const store=await cache;
+    let hit;
+    try{hit=await store?.match(url);}catch{}
+    if(hit){
+      try{return await decrypt(new Uint8Array(await hit.arrayBuffer()));}catch{}
+    }
+    const response=await fetch(url,{cache:hit?'reload':'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!response.ok)throw Error('unavailable');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    const plain=await decrypt(bytes);
+    try{await store?.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream'}}));}catch{}
+    return plain;
   }
-  const reading=true;
-  if(reading){
-    let token;
-    try{if(parent!==window && parent.location.origin===location.origin)token=shareKey(parent);}catch{}
-    if(!valid(token)){note('请打开收到的完整评审链接。');return;}
-    (async()=>{
-      if(!globalThis.crypto?.subtle){note('请用支持 HTTPS 的浏览器打开评审链接。');return;}
-      const response=await fetch('/learn/review.bin',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
-      if(!response.ok)throw new Error('unavailable');
-      const encrypted=new Uint8Array(await response.arrayBuffer());
-      const keyBytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
-      const key=await crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
-      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.subarray(0,12)},key,encrypted.subarray(12));
-      const html=new TextDecoder('utf-8',{fatal:true}).decode(plain);
-      document.open();document.write(html);document.close();
-      parent.postMessage({kind:'institute-review-ready'},location.origin);
-    })().catch(()=>note('暂时无法打开，请检查网络和评审链接。',true));
-    return;
+  function read(name){
+    if(!pending.has(name))pending.set(name,load(name).finally(()=>pending.delete(name)));
+    return pending.get(name);
   }
-  const initialKey=shareKey(window);
-  window.addEventListener('hashchange',()=>{if(shareKey(window)!==initialKey)location.reload();});
-  if(!valid(initialKey)){note('请打开收到的完整评审链接。');return;}
-  const frame=document.createElement('iframe');
-  frame.id='course-view';frame.title='成长官学习评审版';frame.allow='microphone';frame.referrerPolicy='no-referrer';
-  const memory='institute-review.last-route.v1';
-  let route='questions';
-  try{const last=sessionStorage.getItem(memory);if(last && /^[a-z][a-z0-9%_./-]{0,800}$/i.test(last))route=last;}catch{}
-  function remember(){
-    try{const hash=frame.contentWindow.location.hash.slice(1);if(hash)sessionStorage.setItem(memory,hash);}catch{}
+  const core=(async()=>{
+    const gzip=typeof DecompressionStream==='function';
+    const bytes=await read(gzip?config.compressed:config.raw);
+    const decoded=gzip?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():bytes;
+    return new TextDecoder('utf-8',{fatal:true}).decode(decoded);
+  })();
+  core.catch(()=>{}); // The reader attaches its handler after the frame is ready.
+  return {version:config.version,read,core};
+};
+(function protectedReader(config,fromEntry) {
+  const parentPage=window.parent;
+  if(fromEntry){
+    const route=parentPage.reviewSession.route();
+    try{
+      history.replaceState(null,'',config.path+'reader#'+route);
+      if(location.pathname!==config.path+'reader')throw Error();
+    }catch{
+      location.replace(config.path+'reader.html?v='+config.version+'#'+route);return;
+    }
   }
-  window.addEventListener('message',e=>{
-    if(e.origin!==location.origin || e.source!==frame.contentWindow || e.data?.kind!=='institute-review-ready')return;
-    const reader=frame.contentWindow;
-    reader.addEventListener('hashchange',remember);
-    reader.document.addEventListener('click',()=>queueMicrotask(remember),true);
-    reader.addEventListener('pagehide',remember);remember();
-  });
-  window.addEventListener('pagehide',remember);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)remember();});
-  frame.src='/learn/reader.html#'+route;status.replaceWith(frame);
-})();
-</script></body></html>
+  let key;
+  try {
+    if(parentPage!==window && parentPage.location.origin===location.origin)
+      key=new URLSearchParams(parentPage.location.hash.slice(1)).get('k');
+  }catch{}
+  function fail(message,retry=false){
+    document.body.innerHTML='<main id="status" role="alert"><p></p></main>';
+    const panel=document.getElementById('status');
+    panel.firstChild.textContent=message;
+    if(retry){
+      const button=document.createElement('button');button.textContent='重新打开';
+      button.onclick=()=>parentPage.location.reload();panel.append(button);
+    }
+    parentPage.postMessage({kind:config.ready+'-error'},location.origin);
+  }
+  if(!key || !/^[A-Za-z0-9_-]{43}$/.test(key)){fail('请打开收到的完整链接。');return;}
+  if(!crypto.subtle){fail('请用支持 HTTPS 的浏览器打开。');return;}
+  const shared=parentPage.reviewSession;
+  const session=shared?.version===config.version?shared:window.createReviewSession(config,key);
+  (async()=>{
+    const html=await session.core;
+    // Pick up a navigation tap made while the first download was in flight.
+    if(session.route && location.hash.slice(1)!==session.route())
+      history.replaceState(null,'','#'+session.route());
+    document.open();
+    window.readProtectedReviewAsset=session.read;
+    document.write(html);document.close();
+    parentPage.postMessage({kind:config.ready},location.origin);
+  })().catch(()=>fail('页面未能打开，请检查网络或使用原来的完整链接。',true));
+})({"path":"/learn/","title":"成长官","start":"questions","memory":"institute-review.last-route.v1","ready":"institute-review-ready","tabs":[["questions","问答","问答"],["home/product","学习","学习"],["me","我的","我的"]],"version":"2e1686cf6d6a8ae9","compressed":"z-5d3cfbbb10ad4bb36aaa163a02033047672d441932bea7a7805e5c0d52008096.bin","raw":"c-ce1ebf14865960acae576d016f013ecbf79aa1390f3811743e2e45139057b65c.bin"},false);</script></body></html>
