@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'"><title>成长官</title><style>*{box-sizing:border-box}html,body{height:100%;margin:0;background:#f4f6fa;color:#242c42;font:17px/1.5 system-ui,"Microsoft YaHei",sans-serif}[hidden]{display:none!important}#course-view{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0}#entry,#status{width:min(100%,500px);min-height:100%;margin:auto;background:#fafbfe;padding:20px 20px 80px}h1{font-size:25px;margin:12px 0}nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);display:flex;justify-content:space-around;border-top:1px solid #dde2eb;background:white;padding:6px 6px max(6px,env(safe-area-inset-bottom))}button{font:inherit;cursor:pointer;color:inherit}nav button{width:32%;min-height:48px;border:0;background:transparent;border-radius:12px}nav button[aria-current=page]{color:#324fa9;background:#e6edff;font-weight:650}#status button{padding:8px 16px}</style></head><body><main id="status" aria-live="polite"></main><script>window.createReviewSession=function createReviewSession(config,token) {
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow,noarchive"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'"><title>成长官</title><style>*{box-sizing:border-box}html,body{height:100%;margin:0;background:#f4f6fa;color:#242c42;font:17px/1.5 system-ui,"Microsoft YaHei",sans-serif}[hidden]{display:none!important}#course-view{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0}#entry,#status{width:min(100%,500px);min-height:100%;margin:auto;background:#fafbfe;padding:20px 20px 80px}h1{font-size:25px;margin:12px 0}nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,500px);display:flex;justify-content:space-around;border-top:1px solid #dde2eb;background:white;padding:6px 6px max(6px,env(safe-area-inset-bottom))}button{font:inherit;cursor:pointer;color:inherit}nav button{width:32%;min-height:48px;border:0;background:transparent;border-radius:12px}nav button[aria-current=page]{color:#324fa9;background:#e6edff;font-weight:650}#status button{padding:8px 16px}</style></head><body><main id="status" aria-live="polite"></main><script>window.createReviewSession=function createReviewSession(config,token,embeddedCore) {
   const keyBytes=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
   const key=crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
   let cache;
@@ -16,9 +16,15 @@
     if(hit){
       try{return await decrypt(new Uint8Array(await hit.arrayBuffer()));}catch{}
     }
-    const response=await fetch(url,{cache:hit?'reload':'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!response.ok)throw Error('unavailable');
-    const bytes=new Uint8Array(await response.arrayBuffer());
+    let bytes;
+    if(embeddedCore && name===config.compressed){
+      const payload=await embeddedCore;
+      bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
+    }else{
+      const response=await fetch(url,{cache:hit?'reload':'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('unavailable');
+      bytes=new Uint8Array(await response.arrayBuffer());
+    }
     const plain=await decrypt(bytes);
     try{await store?.put(url,new Response(bytes,{headers:{'Content-Type':'application/octet-stream'}}));}catch{}
     return plain;
@@ -36,17 +42,8 @@
   core.catch(()=>{}); // The reader attaches its handler after the frame is ready.
   return {version:config.version,read,core};
 };
-(function protectedReader(config,fromEntry) {
+(function protectedReader(config) {
   const parentPage=window.parent;
-  if(fromEntry){
-    const route=parentPage.reviewSession.route();
-    try{
-      history.replaceState(null,'',config.path+'reader#'+route);
-      if(location.pathname!==config.path+'reader')throw Error();
-    }catch{
-      location.replace(config.path+'reader.html?v='+config.version+'#'+route);return;
-    }
-  }
   let key;
   try {
     if(parentPage!==window && parentPage.location.origin===location.origin)
@@ -69,11 +66,12 @@
   (async()=>{
     const html=await session.core;
     // Pick up a navigation tap made while the first download was in flight.
-    if(session.route && location.hash.slice(1)!==session.route())
-      history.replaceState(null,'','#'+session.route());
+    const initialRoute=session.initialRoute?.();
+    if(initialRoute && location.hash.slice(1)!==initialRoute)
+      history.replaceState(history.state,'','#'+initialRoute);
     document.open();
     window.readProtectedReviewAsset=session.read;
     document.write(html);document.close();
     parentPage.postMessage({kind:config.ready},location.origin);
   })().catch(()=>fail('页面未能打开，请检查网络或使用原来的完整链接。',true));
-})({"path":"/learn/","title":"成长官","start":"questions","memory":"institute-review.last-route.v1","ready":"institute-review-ready","tabs":[["questions","问答","问答"],["home/product","学习","学习"],["me","我的","我的"]],"version":"2e1686cf6d6a8ae9","compressed":"z-5d3cfbbb10ad4bb36aaa163a02033047672d441932bea7a7805e5c0d52008096.bin","raw":"c-ce1ebf14865960acae576d016f013ecbf79aa1390f3811743e2e45139057b65c.bin"},false);</script></body></html>
+})({"path":"/learn/","title":"成长官","start":"questions","memory":"institute-review.last-route.v1","ready":"institute-review-ready","tabs":[["questions","问答","问答"],["home/product","学习","学习"],["me","我的","我的"]],"version":"8f305c5dee1bcf6b","compressed":"z-5d3cfbbb10ad4bb36aaa163a02033047672d441932bea7a7805e5c0d52008096.bin","raw":"c-ce1ebf14865960acae576d016f013ecbf79aa1390f3811743e2e45139057b65c.bin","direct":false});</script></body></html>

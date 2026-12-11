@@ -42,17 +42,8 @@
   core.catch(()=>{}); // The reader attaches its handler after the frame is ready.
   return {version:config.version,read,core};
 };
-(function protectedReader(config,fromEntry) {
+(function protectedReader(config) {
   const parentPage=window.parent;
-  if(fromEntry){
-    const route=parentPage.reviewSession.route();
-    try{
-      history.replaceState(null,'',config.path+'reader#'+route);
-      if(location.pathname!==config.path+'reader')throw Error();
-    }catch{
-      location.replace(config.path+'reader.html?v='+config.version+'#'+route);return;
-    }
-  }
   let key;
   try {
     if(parentPage!==window && parentPage.location.origin===location.origin)
@@ -75,11 +66,12 @@
   (async()=>{
     const html=await session.core;
     // Pick up a navigation tap made while the first download was in flight.
-    if(session.route && location.hash.slice(1)!==session.route())
-      history.replaceState(null,'','#'+session.route());
+    const initialRoute=session.initialRoute?.();
+    if(initialRoute && location.hash.slice(1)!==initialRoute)
+      history.replaceState(history.state,'','#'+initialRoute);
     document.open();
     window.readProtectedReviewAsset=session.read;
     document.write(html);document.close();
     parentPage.postMessage({kind:config.ready},location.origin);
   })().catch(()=>fail('页面未能打开，请检查网络或使用原来的完整链接。',true));
-})({"path":"/crm/","title":"成交官","start":"today","memory":"personal-crm-share.last-route.v1","ready":"personal-crm-share-ready","tabs":[["today","提醒","跟进待办"],["events","随手记","随手记"],["contacts","客户","客户"]],"version":"18335b0d95e6ff12","compressed":"z-2edd1e81a32ccc2a70744cb08ddcf6b0c800ad6d19d5d21b7ce15d88e8e9c25a.bin","raw":"c-62ab4e4c1cc3992dc1a6d23aa8a1d6e2ee4db434e839fb6c0631e4cc3c06c1f6.bin","direct":true},false);</script></body></html>
+})({"path":"/crm/","title":"成交官","start":"today","memory":"personal-crm-share.last-route.v1","ready":"personal-crm-share-ready","tabs":[["today","提醒","跟进待办"],["events","随手记","随手记"],["contacts","客户","客户"]],"version":"d2deea67d125228f","compressed":"z-2171f109104cf16eae8944e934f7590725f751ba1e44e41ef73555b04d5aea56.bin","raw":"c-bb4e76c8b97b6f5f3e2b253e903e051780dd307f4670e34a7d010000542accc5.bin","direct":true});</script></body></html>
